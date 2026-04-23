@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Distro-Lyric-Refiner - 歌詞フォーマッター</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .diff-added { background-color: #dcfce7; color: #166534; text-decoration: none; }
+        .diff-removed { background-color: #fee2e2; color: #991b1b; text-decoration: line-through; }
+        .line-number { color: #9ca3af; font-size: 0.75rem; width: 2rem; display: inline-block; text-align: right; margin-right: 0.5rem; user-select: none; }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 min-h-screen">
+
+    <nav class="bg-white border-b border-gray-200 py-4 px-6 sticky top-0 z-10">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold flex items-center gap-2">
+                <span class="text-indigo-600">✨</span> Distro-Lyric-Refiner
+            </h1>
+            <div class="text-sm text-gray-500">配信審査をパスするための歌詞整形ツール</div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- 左カラム: 入力 -->
+        <div class="flex flex-col gap-4">
+            <div class="flex justify-between items-center">
+                <h2 class="font-semibold text-lg flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                    元の歌詞
+                </h2>
+                <button id="clearBtn" class="text-xs text-gray-400 hover:text-red-500 transition-colors">内容をクリア</button>
+            </div>
+            <textarea id="inputLyrics" class="w-full h-[400px] p-4 border border-gray-200 rounded-xl shadow-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none resize-none font-mono text-sm" placeholder="ここに歌詞を貼り付けてください..."></textarea>
+            
+            <!-- オプション設定 -->
+            <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm space-y-3">
+                <h3 class="text-sm font-bold text-gray-700">オプション</h3>
+                <div class="flex flex-col gap-3">
+                    <label class="flex items-center gap-2 text-sm cursor-pointer">
+                        <input type="checkbox" id="optCapitalizeStart" checked class="rounded text-indigo-600"> 行頭を大文字に変換 〔hello → Hello〕
+                    </label>
+                    <label class="flex items-center gap-2 text-sm cursor-pointer">
+                        <input type="checkbox" id="optAllCaps" checked class="rounded text-indigo-600"> 不自然な大文字を修正 〔LOVE/Zera-TE → Love/Zera-te〕
+                    </label>
+                    <label class="flex items-center gap-2 text-sm cursor-pointer">
+                        <input type="checkbox" id="optRepeat" checked class="rounded text-indigo-600"> 繰り返しを展開 〔例: x2〕
+                    </label>
+                    <label class="flex items-center gap-2 text-sm cursor-pointer">
+                        <input type="checkbox" id="optFurigana" checked class="rounded text-indigo-600"> 読み仮名・注釈を削除 〔例: 現世（うつしよ） → 現世〕
+                    </label>
+                    <div class="flex items-center gap-2 text-sm">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" id="optSplitLong" checked class="rounded text-indigo-600"> 長い行を自動分割
+                        </label>
+                        <div class="flex items-center gap-1 ml-4 bg-gray-50 px-2 py-1 rounded border border-gray-200">
+                            <span class="text-xs text-gray-500">目安:</span>
+                            <input type="number" id="splitLength" value="50" min="10" max="200" class="w-12 bg-transparent text-center focus:outline-none font-bold text-indigo-600">
+                            <span class="text-xs text-gray-400">文字</span>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-gray-400 ml-6 leading-tight">※文字数は全角・半角を問わず「1文字」としてカウントします。スペースも含まれます。</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右カラム: 変換結果 -->
+        <div class="flex flex-col gap-4">
+            <div class="flex justify-between items-center">
+                <h2 class="font-semibold text-lg flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    変換後の歌詞
+                </h2>
+                <button id="copyBtn" class="bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors flex items-center gap-2 shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    コピー
+                </button>
+            </div>
+            
+            <div id="outputContainer" class="w-full h-[400px] p-4 border border-gray-200 rounded-xl bg-white shadow-sm overflow-auto font-mono text-sm whitespace-pre-wrap">
+                <span class="text-gray-400 italic">入力待ち...</span>
+            </div>
+
+            <!-- 適用されたルール通知 -->
+            <div id="ruleAlerts" class="space-y-2">
+                <!-- ここに警告が表示されます -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ガイドセクション -->
+    <section class="max-w-6xl mx-auto p-4 md:p-6">
+        <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-6">
+            <h2 class="text-indigo-900 font-bold mb-4">修正されている主要ルール</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+                <div class="flex gap-2">
+                    <span class="text-indigo-500 font-bold">✓</span>
+                    <div><p class="font-bold">行末句読点の削除</p><p class="text-indigo-700/70">「。」「、」などを自動的に除去します。</p></div>
+                </div>
+                <div class="flex gap-2">
+                    <span class="text-indigo-500 font-bold">✓</span>
+                    <div><p class="font-bold">セクション名の削除</p><p class="text-indigo-700/70">[Chorus]や(Verse)を削除します。</p></div>
+                </div>
+                <div class="flex gap-2">
+                    <span class="text-indigo-500 font-bold">✓</span>
+                    <div><p class="font-bold">過度な記号の正規化</p><p class="text-indigo-700/70">「！！！」を「！」にまとめます。</p></div>
+                </div>
+                <div class="flex gap-2">
+                    <span class="text-indigo-500 font-bold">✓</span>
+                    <div><p class="font-bold">行頭の大文字化</p><p class="text-indigo-700/70">英語歌詞の各行の始まりを大文字に揃えます。</p></div>
+                </div>
+                <div class="flex gap-2">
+                    <span class="text-indigo-500 font-bold">✓</span>
+                    <div><p class="font-bold">不自然な大文字の修正</p><p class="text-indigo-700/70">単語の途中の大文字や全大文字を修正します。</p></div>
+                </div>
+                <div class="flex gap-2">
+                    <span class="text-indigo-500 font-bold">✓</span>
+                    <div><p class="font-bold">繰り返し記号の展開</p><p class="text-indigo-700/70">「x2」を検知して歌詞を複製します。</p></div>
+                </div>
+                <div class="flex gap-2">
+                    <span class="text-indigo-500 font-bold">✓</span>
+                    <div><p class="font-bold">読み仮名・注釈の削除</p><p class="text-indigo-700/70">配信ルールで禁止されている補助情報を消去します。</p></div>
+                </div>
+                <div class="flex gap-2">
+                    <span class="text-indigo-500 font-bold">✓</span>
+                    <div><p class="font-bold">長い行の自動分割</p><p class="text-indigo-700/70">設定された文字数を超える場合に改行します。</p></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="mt-12 py-8 border-t border-gray-200 text-center text-gray-500 text-xs">
+        <p>© 2026 Distro-Lyric-Refiner - Independent Artist Tools</p>
+    </footer>
+
+    <script>
+        const inputArea = document.getElementById('inputLyrics');
+        const outputContainer = document.getElementById('outputContainer');
+        const ruleAlerts = document.getElementById('ruleAlerts');
+        const copyBtn = document.getElementById('copyBtn');
+        const clearBtn = document.getElementById('clearBtn');
+
+        const optCapitalizeStart = document.getElementById('optCapitalizeStart');
+        const optAllCaps = document.getElementById('optAllCaps');
+        const optRepeat = document.getElementById('optRepeat');
+        const optFurigana = document.getElementById('optFurigana');
+        const optSplitLong = document.getElementById('optSplitLong');
+        const splitLengthInput = document.getElementById('splitLength');
+
+        let lastProcessedResult = "";
+        let timer;
+
+        inputArea.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(processLyrics, 300);
+        });
+
+        [optCapitalizeStart, optAllCaps, optRepeat, optFurigana, optSplitLong, splitLengthInput].forEach(el => {
+            el.addEventListener('change', processLyrics);
+            if (el.type === 'number') {
+                el.addEventListener('input', processLyrics);
+            }
+        });
+
+        clearBtn.addEventListener('click', () => {
+            inputArea.value = '';
+            processLyrics();
+        });
+
+        copyBtn.addEventListener('click', () => {
+            if (!lastProcessedResult) return;
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = lastProcessedResult;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempTextArea);
+            const originalText = copyBtn.innerHTML;
+            copyBtn.innerHTML = 'コピー完了！';
+            copyBtn.classList.replace('bg-indigo-600', 'bg-green-600');
+            setTimeout(() => {
+                copyBtn.innerHTML = originalText;
+                copyBtn.classList.replace('bg-green-600', 'bg-indigo-600');
+            }, 2000);
+        });
+
+        function processLyrics() {
+            const raw = inputArea.value;
+            // 入力全体の最初と最後の空白行を除去
+            const trimmedRaw = raw.replace(/^[\r\n]+|[\r\n]+$/g, '');
+            
+            if (!trimmedRaw.trim()) {
+                outputContainer.innerHTML = '<span class="text-gray-400 italic">入力待ち...</span>';
+                ruleAlerts.innerHTML = '';
+                lastProcessedResult = "";
+                return;
+            }
+
+            let lines = trimmedRaw.split(/\r?\n/);
+            let processedLines = [];
+            let activeRules = new Set();
+            const limit = parseInt(splitLengthInput.value) || 50;
+
+            for (let i = 0; i < lines.length; i++) {
+                let original = lines[i];
+                let line = original.trim();
+
+                // 空白行の処理: originalが空、または空白のみならそのまま追加して次へ
+                if (line === "") {
+                    processedLines.push("");
+                    continue;
+                }
+
+                const sectionRegex = /^\[.*\]$|^\(.*\)$|^(Chorus|Verse|Bridge|Intro|Outro|サビ|メロ|大サビ).*:?$/i;
+                if (sectionRegex.test(line)) {
+                    activeRules.add('セクション名の削除');
+                    continue;
+                }
+
+                if (optRepeat.checked) {
+                    const repeatMatch = line.match(/\s?[\(（]?[x×\*](\d+)[\)）]?$/i);
+                    if (repeatMatch) {
+                        const count = parseInt(repeatMatch[1]);
+                        const cleanLine = line.replace(repeatMatch[0], '').trim();
+                        activeRules.add('繰り返し記号の展開');
+                        for(let r=0; r<count; r++) {
+                            const resultLine = applyLineRules(cleanLine, activeRules);
+                            handleLineOutput(resultLine, processedLines, activeRules, limit);
+                        }
+                        continue;
+                    }
+                }
+
+                const resultLine = applyLineRules(line, activeRules);
+                handleLineOutput(resultLine, processedLines, activeRules, limit);
+            }
+
+            lastProcessedResult = processedLines.join('\n');
+            renderOutput(processedLines);
+            renderRules(activeRules);
+        }
+
+        function handleLineOutput(line, targetArray, activeRules, limit) {
+            let linesToPush = [line];
+            if (optSplitLong.checked && line.length > limit) {
+                activeRules.add('長い行の自動分割');
+                linesToPush = splitLongLine(line, limit);
+            }
+            
+            linesToPush.forEach(l => {
+                let finalLine = l.trim();
+
+                if (finalLine.length > 0) {
+                    // 行頭の句読点や記号を削除する処理
+                    if (/^[、。,\.!\?！？]/.test(finalLine)) {
+                        finalLine = finalLine.replace(/^[、。,\.!\?！？]+/, '').trim();
+                        activeRules.add('行頭の記号を削除');
+                    }
+
+                    // 行頭の大文字化
+                    if (optCapitalizeStart.checked && finalLine.length > 0) {
+                        if (/^[a-z]/.test(finalLine)) {
+                            finalLine = finalLine.charAt(0).toUpperCase() + finalLine.slice(1);
+                            activeRules.add('行頭の大文字化');
+                        }
+                    }
+                }
+                
+                targetArray.push(finalLine);
+            });
+        }
+
+        function splitLongLine(line, limit) {
+            if (line.length <= limit) return [line];
+
+            let splitIndex = -1;
+            splitIndex = line.lastIndexOf(' ', limit);
+            if (splitIndex === -1 || splitIndex < limit / 2) {
+                splitIndex = line.lastIndexOf('、', limit);
+            }
+            if (splitIndex === -1 || splitIndex < limit / 2) {
+                splitIndex = limit;
+            }
+
+            const part1 = line.substring(0, splitIndex).trim();
+            const part2 = line.substring(splitIndex).trim();
+            return [...splitLongLine(part1, limit), ...splitLongLine(part2, limit)];
+        }
+
+        function applyLineRules(line, activeRules) {
+            let result = line;
+
+            if (optFurigana.checked) {
+                if (/[（\(].*?[\)）]/.test(result)) {
+                    result = result.replace(/[（\(].*?[\)）]/g, '');
+                    activeRules.add('読み仮名・注釈の削除');
+                }
+            }
+
+            if (/[。、, \.]$/.test(result)) {
+                result = result.replace(/[。、, \.]+$/, '');
+                activeRules.add('行末句読点の削除');
+            }
+
+            if (/([！!？\?])\1+/.test(result)) {
+                result = result.replace(/([！!？\?])\1+/g, '$1');
+                activeRules.add('過度な記号の正規化');
+            }
+
+            if (optAllCaps.checked) {
+                const words = result.split(/(\s+)/);
+                const processedWords = words.map(word => {
+                    const puncMatch = word.match(/[！!？\?\.,]+$/);
+                    const punc = puncMatch ? puncMatch[0] : '';
+                    const core = word.substring(0, word.length - punc.length);
+                    const needsFix = core.length >= 2 && /[A-Z]/.test(core.slice(1));
+                    if (needsFix) {
+                        activeRules.add('不自然な大文字の修正');
+                        return core.charAt(0).toUpperCase() + core.slice(1).toLowerCase() + punc;
+                    }
+                    return word;
+                });
+                result = processedWords.join('');
+            }
+
+            result = result.replace(/\s{2,}/g, ' ').trim();
+            return result;
+        }
+
+        function renderOutput(lines) {
+            outputContainer.innerHTML = '';
+            lines.forEach((line, index) => {
+                const div = document.createElement('div');
+                div.className = 'mb-1 flex items-start min-h-[1.25rem]';
+                const num = document.createElement('span');
+                num.className = 'line-number shrink-0';
+                num.innerText = index + 1;
+                const text = document.createElement('span');
+                text.innerText = line;
+                div.appendChild(num);
+                div.appendChild(text);
+                outputContainer.appendChild(div);
+            });
+        }
+
+        function renderRules(rules) {
+            ruleAlerts.innerHTML = '';
+            if (rules.size === 0) return;
+            const title = document.createElement('p');
+            title.className = 'text-xs font-bold text-gray-500 uppercase tracking-wider mb-1';
+            title.innerText = '適用された修正:';
+            ruleAlerts.appendChild(title);
+            rules.forEach(rule => {
+                const badge = document.createElement('div');
+                badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800 mr-2 mb-2';
+                badge.innerText = rule;
+                ruleAlerts.appendChild(badge);
+            });
+        }
+    </script>
+</body>
+</html>
